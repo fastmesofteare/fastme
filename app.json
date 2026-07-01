@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "fastme",
+    "slug": "snack-3857ab69-c3a5-4ef0-880b-60a020eaafc6",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#000000",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ff8c00"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "web": {}
+  }
+}
