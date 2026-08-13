@@ -9,6 +9,7 @@ import Posts from "../pages/news";
 import ChatList from "../pages/chat_list";
 import Profile from "../pages/profile";
 import Settings from "../pages/settings";
+import CompleteProfile from "../pages/CompleteProfile";
 import ChatScreen from "../screens/message_screen";
 
 const Tab = createBottomTabNavigator();
@@ -47,6 +48,10 @@ function ProfileStack() {
       <Stack.Screen
         name="Settings"
         component={Settings}
+      />
+      <Stack.Screen
+        name="CompleteProfile"
+        component={CompleteProfile}
       />
     </Stack.Navigator>
   );

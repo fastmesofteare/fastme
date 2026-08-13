@@ -36,6 +36,8 @@ export default function UserDashboard({ navigation }) {
   const {
     userLocation,
     locationAddress,
+    locationScope,
+    userLga,
     loadingLocation,
     loadUserLocation,
     updateLocationAddress,
@@ -100,14 +102,9 @@ export default function UserDashboard({ navigation }) {
     const location = await loadUserLocation(user.id);
     console.log('Location loaded:', location);
 
-    // Only load providers if we have valid coordinates
-    if (location?.lat && location?.lng) {
-      await loadProviders(user.id, location);
-    } else {
-      console.warn('No location available, skipping provider load');
-      // Optionally load with a default location or ask user to enable location
-      await loadProviders(user.id, { lat: null, lng: null });
-    }
+    // Read scope/lga from the store after loadUserLocation resolves
+    const { locationScope: scope, userLga: lga } = useLocationStore.getState();
+    await loadProviders(user.id, location, scope, lga);
 
     await loadActiveBooking(user.id);
     updateBadges(user.id);
@@ -137,7 +134,8 @@ export default function UserDashboard({ navigation }) {
       }
 
       const location = await loadUserLocation(currentUser.id);
-      await loadProviders(currentUser.id, location);
+      const { locationScope: scope, userLga: lga } = useLocationStore.getState();
+      await loadProviders(currentUser.id, location, scope, lga);
       await loadActiveBooking(currentUser.id);
       updateBadges(currentUser.id);
     } catch (error) {
@@ -176,7 +174,7 @@ export default function UserDashboard({ navigation }) {
         onPress: async () => {
           try {
             await sendBookingRequest(currentUser.id, providerId, userLocation, locationAddress);
-            await loadProviders(currentUser.id, userLocation);
+            await loadProviders(currentUser.id, userLocation, locationScope, userLga);
             updateBadges(currentUser.id);
             Alert.alert('Success', 'Your request has been sent! 🎉');
           } catch (error) {
@@ -201,7 +199,7 @@ export default function UserDashboard({ navigation }) {
               return;
             }
             await cancelBookingRequest(currentUser.id, providerId);
-            await loadProviders(currentUser.id, userLocation);
+            await loadProviders(currentUser.id, userLocation, locationScope, userLga);
             updateBadges(currentUser.id);
             Alert.alert('Success', 'Request cancelled');
           } catch (error) {
