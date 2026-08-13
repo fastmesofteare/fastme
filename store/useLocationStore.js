@@ -6,12 +6,16 @@ export const useLocationStore = create((set, get) => ({
   // State
   userLocation: { lat: null, lng: null },
   locationAddress: 'Getting location...',
+  locationScope: null,   // 'address' | 'lga' | null
+  userLga: null,
   loadingLocation: false,
   locationError: null,
 
   // Actions
   setUserLocation: (location) => set({ userLocation: location }),
   setLocationAddress: (address) => set({ locationAddress: address }),
+  setLocationScope: (scope) => set({ locationScope: scope }),
+  setUserLga: (lga) => set({ userLga: lga }),
   setLoadingLocation: (loading) => set({ loadingLocation: loading }),
   setLocationError: (error) => set({ locationError: error }),
 
@@ -22,18 +26,38 @@ export const useLocationStore = create((set, get) => ({
       // First, try to load from user profile
       const { data: profile } = await supabase
         .from('profiles')
-        .select('latitude, longitude, address')
+        .select('latitude, longitude, address, location_scope, lga, local_government_area, country, state')
         .eq('id', userId)
         .maybeSingle();
 
+      // Normalise LGA: prefer explicit `lga` column, fall back to `local_government_area`
+      const savedLga = profile?.lga || profile?.local_government_area || null;
+      const savedScope = profile?.location_scope || null;
+
       if (profile?.latitude && profile?.longitude) {
         const location = { lat: profile.latitude, lng: profile.longitude };
+        const label = savedScope === 'lga' && savedLga
+          ? savedLga
+          : (profile.address || `${profile.latitude.toFixed(4)}, ${profile.longitude.toFixed(4)}`);
         set({
           userLocation: location,
-          locationAddress: profile.address || `${profile.latitude.toFixed(4)}, ${profile.longitude.toFixed(4)}`,
+          locationAddress: label,
+          locationScope: savedScope,
+          userLga: savedLga,
           loadingLocation: false,
         });
         return location;
+      }
+
+      // If profile has LGA scope but no coordinates, use LGA mode
+      if (savedScope === 'lga' && savedLga) {
+        set({
+          locationAddress: savedLga,
+          locationScope: 'lga',
+          userLga: savedLga,
+          loadingLocation: false,
+        });
+        return { lat: null, lng: null };
       }
 
       // Check if location services are enabled on device
@@ -159,6 +183,8 @@ export const useLocationStore = create((set, get) => ({
   reset: () => set({
     userLocation: { lat: null, lng: null },
     locationAddress: 'Getting location...',
+    locationScope: null,
+    userLga: null,
     locationError: null,
   }),
 }));

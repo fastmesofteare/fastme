@@ -43,28 +43,13 @@ export const useProviderStore = create((set, get) => ({
   setRequestBadge: (count) => set({ requestBadge: count }),
   setShowActionsMenu: (show) => set({ showActionsMenu: show }),
 
-  // Load providers
-  loadProviders: async (userId, location) => {
+  // Load providers – filters by 500 m radius (address mode) or by LGA (lga mode)
+  loadProviders: async (userId, location, locationScope, userLga) => {
     set({ loading: true, error: null });
     try {
-      const { data: providers, error } = await supabase
-        .from('profiles')
-        .select('id,full_name,avatar_url,latitude,longitude,user_role,profession,address,bio')
-        .eq('user_role', 'artisan')
-        .neq('id', userId);
-
-      if (error) throw error;
-
-      const { data: bookings } = await supabase
-        .from('bookings')
-        .select('provider_id,status')
-        .eq('user_id', userId)
-        .in('status', ['pending', 'accepted']);
-
-      const bookingMap = new Map(bookings?.map(b => [b.provider_id, b]) || []);
-
-      const calculateDistance = (lat1, lng1, lat2, lng2) => {
-        if (!lat1 || !lng1 || !lat2 || !lng2) return null;
+      // Distance in km between two lat/lng points (Haversine)
+      const haversineKm = (lat1, lng1, lat2, lng2) => {
+        if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
         const R = 6371;
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLng = (lng2 - lng1) * Math.PI / 180;
@@ -78,14 +63,49 @@ export const useProviderStore = create((set, get) => ({
         return first.replace(/road|rd|street|st|avenue|ave|close|crescent|junction/gi, '').trim();
       };
 
-      const providersWithDistance = providers.map(p => ({
-        ...p,
-        distance: location.lat && location.lng
-          ? calculateDistance(location.lat, location.lng, p.latitude, p.longitude)
-          : null,
-        bookingStatus: bookingMap.get(p.id)?.status || null,
-        area: getMajorArea(p.address),
-      }));
+      let query = supabase
+        .from('profiles')
+        .select('id,full_name,avatar_url,latitude,longitude,user_role,profession,address,bio,lga,local_government_area')
+        .eq('user_role', 'artisan')
+        .neq('id', userId);
+
+      // When in LGA mode, server-side filter by lga column
+      const normalizedUserLga = (userLga || '').toLowerCase().trim();
+      if (locationScope === 'lga' && normalizedUserLga) {
+        query = query.or(`lga.ilike.%${normalizedUserLga}%,local_government_area.ilike.%${normalizedUserLga}%`);
+      }
+
+      const { data: providers, error } = await query;
+      if (error) throw error;
+
+      const { data: bookings } = await supabase
+        .from('bookings')
+        .select('provider_id,status')
+        .eq('user_id', userId)
+        .in('status', ['pending', 'accepted']);
+
+      const bookingMap = new Map(bookings?.map(b => [b.provider_id, b]) || []);
+
+      const RADIUS_KM = 0.5; // 500 m
+
+      const providersWithDistance = providers
+        .map(p => {
+          const dist = haversineKm(location?.lat, location?.lng, p.latitude, p.longitude);
+          return {
+            ...p,
+            distance: dist,
+            bookingStatus: bookingMap.get(p.id)?.status || null,
+            area: getMajorArea(p.address),
+          };
+        })
+        .filter(p => {
+          // In address mode: keep only providers within 500 m (or those with no coordinates)
+          if (locationScope === 'address' && location?.lat && location?.lng) {
+            return p.distance !== null && p.distance <= RADIUS_KM;
+          }
+          // LGA mode: server already filtered; keep all returned rows
+          return true;
+        });
 
       set({ providers: providersWithDistance, loading: false });
     } catch (error) {
