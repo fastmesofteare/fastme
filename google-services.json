@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "386224221282",
+    "project_id": "fastme-e5af5",
+    "storage_bucket": "fastme-e5af5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:386224221282:android:0f11bec506d16f4d03353b",
+        "android_client_info": {
+          "package_name": "com.fastme.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCrPn-b50LqJfr6EOYiRiOjEOObuTO_I_A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

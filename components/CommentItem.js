@@ -1,364 +1,251 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  Alert,
-  StyleSheet,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { supabase } from '../confi/supabase';
+// components/CommentItem.js
+import React, { useState, useEffect } from 'react';
+import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  interpolate,
+} from 'react-native-reanimated';
+import { ReplyItem } from './ReplyItem';
+import { useTheme } from '../context/ThemeContext';
 
-export default function CommentItem({
+export const CommentItem = ({
   comment,
-  postId,
-  currentUserId,
-  currentUserProfile,
-  onReplySuccess,
-  replies = [],
-  formatTime,
-  onAvatarPress,
-}) {
-  const [showReplies, setShowReplies] = useState(false);
-  const [replyingTo, setReplyingTo] = useState(null);
-  const [replyText, setReplyText] = useState('');
-  const [postingReply, setPostingReply] = useState(false);
-  const [commentLiked, setCommentLiked] = useState(false);
-  const [likeCount, setLikeCount] = useState(0);
+  onReplyPress,
+  onLikePress,
+  onPressProfile,
+  onCommentPress,
+}) => {
+  const { colors, isDark } = useTheme();
+  const [showReplies, setShowReplies] = useState(true);
+  const replies = comment.replies || [];
+  const replyCount = replies.length;
 
-  const handleLikeComment = async () => {
-    try {
-      if (commentLiked) {
-        setCommentLiked(false);
-        setLikeCount(prev => Math.max(0, prev - 1));
-        await supabase
-          .from('comment_likes')
-          .delete()
-          .eq('comment_id', comment.id)
-          .eq('user_id', currentUserId);
-      } else {
-        setCommentLiked(true);
-        setLikeCount(prev => prev + 1);
-        await supabase.from('comment_likes').insert({
-          comment_id: comment.id,
-          user_id: currentUserId,
-        });
-      }
-    } catch (error) {
-      console.error('Error liking comment:', error);
+  const isLiked = Boolean(comment?.liked_by_me || comment?.is_liked);
+  const likesCount = Number(comment?.like_count || comment?.likes_count || 0);
+
+  // Entrance reanimation
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withTiming(1, { duration: 250 });
+  }, [comment.id]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [
+      { translateY: interpolate(progress.value, [0, 1], [10, 0]) },
+      { scale: interpolate(progress.value, [0, 1], [0.97, 1]) },
+    ],
+  }));
+
+  const authorId = comment.user_id || comment.profile?.id || comment.profiles?.id;
+
+  const handleProfilePress = () => {
+    if (authorId && typeof onPressProfile === 'function') {
+      onPressProfile(authorId);
     }
   };
 
-  const handleReplyComment = async () => {
-    if (!replyText.trim()) return;
-
-    setPostingReply(true);
-    try {
-      const mentionText = `@${comment.profile?.full_name}`;
-      const replyContent = `${mentionText} ${replyText}`;
-      
-      const { error } = await supabase.from('post_comments').insert({
-        post_id: postId,
-        user_id: currentUserId,
-        comment: replyContent,
-      });
-
-      if (error) throw error;
-
-      setReplyText('');
-      setReplyingTo(null);
-      onReplySuccess?.();
-    } catch (error) {
-      console.error('Error posting reply:', error);
-      Alert.alert('Error', 'Failed to post reply');
-    } finally {
-      setPostingReply(false);
+  const handleBubbleSingleTap = () => {
+    if (typeof onCommentPress === 'function') {
+      onCommentPress(comment);
     }
   };
 
-  // Parse comment to highlight mentions
-  const renderCommentText = (text) => {
-    const parts = text.split(/(@\w+)/g);
-    return parts.map((part, index) => {
-      if (part.startsWith('@')) {
-        return (
-          <Text key={index} style={[commentStyles.commentText, { color: '#EB4FA3', fontWeight: '600' }]}>
-            {part}
-          </Text>
-        );
-      }
-      return <Text key={index} style={commentStyles.commentText}>{part}</Text>;
-    });
-  };
+  // Darkmode removes background; Lightmode keeps #F0F2F5
+  const bubbleThemeStyle = isDark
+    ? { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 4 }
+    : { backgroundColor: '#F0F2F5' };
 
   return (
-    <View style={commentStyles.container}>
-      <View style={commentStyles.commentItem}>
-        <TouchableOpacity onPress={() => onAvatarPress?.(comment.user_id, comment.profile?.avatar_url, comment.profile?.full_name)}>
+    <Animated.View style={[styles.container, animatedStyle]}>
+      <View style={styles.commentRow}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={handleProfilePress}
+          disabled={!authorId || !onPressProfile}
+        >
           <Image
             source={{
               uri:
+                comment.profiles?.avatar_url ||
                 comment.profile?.avatar_url ||
                 `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                  comment.profile?.full_name || 'User'
-                )}&background=3B82F6&color=fff`,
+                  comment.profiles?.full_name || comment.profile?.full_name || 'User'
+                )}&background=EB4FA3&color=fff`,
             }}
-            style={commentStyles.commentAvatar}
+            style={[styles.avatar, isDark && { backgroundColor: '#2D3748' }]}
           />
         </TouchableOpacity>
 
-        <View style={commentStyles.commentContent}>
-          <Text style={commentStyles.commentUser}>
-            {comment.profile?.full_name || 'Unknown User'}
-          </Text>
-          <View>{renderCommentText(comment.comment)}</View>
-          <Text style={commentStyles.commentTime}>{formatTime(comment.created_at)}</Text>
+        <View style={styles.contentContainer}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={handleBubbleSingleTap}
+          >
+            <View style={[styles.bubble, bubbleThemeStyle]}>
+              <Text style={[styles.author, { color: colors.text }]}>
+                {comment.profiles?.full_name || comment.profile?.full_name || 'Anonymous'}
+              </Text>
+              <Text style={[styles.text, { color: colors.text }]}>
+                {comment.content || comment.comment}
+              </Text>
+            </View>
+          </TouchableOpacity>
 
-          <View style={commentStyles.commentActions}>
-            <TouchableOpacity
-              style={commentStyles.actionItem}
-              onPress={() => setReplyingTo(comment.id)}
-            >
-              <Ionicons name="chatbubble-outline" size={14} color="#6B7280" />
-              <Text style={commentStyles.actionText}>Reply</Text>
+          {/* Action Row */}
+          <View style={styles.actionRow}>
+            <TouchableOpacity onPress={() => onLikePress?.(comment.id)} style={styles.actionBtn}>
+              <Text
+                style={[
+                  styles.actionText,
+                  { color: colors.textMuted || '#65676B' },
+                  isLiked && styles.likedText,
+                ]}
+              >
+                {likesCount > 0 ? `${likesCount} Like` : 'Like'}
+              </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={commentStyles.actionItem}
-              onPress={handleLikeComment}
-            >
-              <Ionicons
-                name={commentLiked ? 'heart' : 'heart-outline'}
-                size={14}
-                color={commentLiked ? '#EF4444' : '#6B7280'}
-              />
-              <Text style={[commentStyles.actionText, { color: commentLiked ? '#EF4444' : '#6B7280' }]}>
-                {likeCount > 0 ? likeCount : 'Like'}
+            <TouchableOpacity onPress={() => onReplyPress?.(comment)} style={styles.actionBtn}>
+              <Text style={[styles.actionText, { color: colors.textMuted || '#65676B' }]}>
+                Reply
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       </View>
 
-      {replyingTo === comment.id && (
-        <View style={commentStyles.replyInputContainer}>
-          <Image
-            source={{
-              uri:
-                currentUserProfile?.avatar_url ||
-                `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUserProfile?.full_name || 'You')}&background=3B82F6&color=fff`,
-            }}
-            style={commentStyles.replyAvatar}
-          />
-          <View style={commentStyles.replyInput}>
-            <TextInput
-              style={commentStyles.replyTextInput}
-              placeholder={`Reply to ${comment.profile?.full_name}...`}
-              placeholderTextColor="#9CA3AF"
-              value={replyText}
-              onChangeText={setReplyText}
-              multiline
+      {/* Nested Tree */}
+      {replyCount > 0 && (
+        <View style={styles.threadContainer}>
+          {showReplies && (
+            <View
+              style={[
+                styles.verticalTrunkLine,
+                { backgroundColor: isDark ? '#374151' : '#CCD0D5' },
+              ]}
             />
-            <TouchableOpacity
-              style={commentStyles.replySubmitBtn}
-              onPress={handleReplyComment}
-              disabled={postingReply || !replyText.trim()}
-            >
-              {postingReply ? (
-                <ActivityIndicator size="small" color="#3B82F6" />
-              ) : (
-                <Ionicons name="send" size={16} color="#3B82F6" />
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+          )}
 
-      {replies.length > 0 && (
-        <View style={commentStyles.repliesContainer}>
+          {showReplies && (
+            <View style={styles.repliesList}>
+              {replies.map((reply, index) => (
+                <ReplyItem
+                  key={reply.id}
+                  reply={reply}
+                  parentAuthorName={comment.profiles?.full_name || comment.profile?.full_name}
+                  onReplyPress={onReplyPress}
+                  onLikePress={onLikePress}
+                  onPressProfile={onPressProfile}
+                  onCommentPress={onCommentPress}
+                  isLast={index === replies.length - 1}
+                />
+              ))}
+            </View>
+          )}
+
           <TouchableOpacity
-            style={commentStyles.showRepliesBtn}
             onPress={() => setShowReplies(!showReplies)}
+            style={styles.toggleButton}
           >
-            <Ionicons
-              name={showReplies ? 'chevron-up' : 'chevron-down'}
-              size={16}
-              color="#3B82F6"
+            <View
+              style={[
+                styles.toggleHLine,
+                { backgroundColor: isDark ? '#374151' : '#CCD0D5' },
+              ]}
             />
-            <Text style={commentStyles.showRepliesText}>
-              {showReplies ? 'Hide' : 'Show'} {replies.length} repl{replies.length !== 1 ? 'ies' : 'y'}
+            <Text style={[styles.toggleText, { color: colors.textMuted || '#65676B' }]}>
+              {showReplies
+                ? 'Hide replies'
+                : `View ${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`}
             </Text>
           </TouchableOpacity>
-
-          {showReplies &&
-            replies.map((reply) => (
-              <View key={reply.id} style={commentStyles.replyItem}>
-                <TouchableOpacity onPress={() => onAvatarPress?.(reply.user_id, reply.profile?.avatar_url, reply.profile?.full_name)}>
-                  <Image
-                    source={{
-                      uri:
-                        reply.profile?.avatar_url ||
-                        `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                          reply.profile?.full_name || 'User'
-                        )}&background=3B82F6&color=fff`,
-                    }}
-                    style={commentStyles.replyUserAvatar}
-                  />
-                </TouchableOpacity>
-                <View style={commentStyles.replyContent}>
-                  <Text style={commentStyles.replyUser}>
-                    {reply.profile?.full_name || 'Unknown User'}
-                  </Text>
-                  <View>{renderCommentText(reply.comment)}</View>
-                  <Text style={commentStyles.replyTime}>{formatTime(reply.created_at)}</Text>
-                </View>
-              </View>
-            ))}
         </View>
       )}
-    </View>
+    </Animated.View>
   );
-}
+};
 
-const commentStyles = StyleSheet.create({
+const styles = StyleSheet.create({
   container: {
-    marginBottom: 12,
+    marginVertical: 4,
+    paddingHorizontal: 12,
   },
-  commentItem: {
+  commentRow: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
   },
-  commentAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginRight: 12,
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    marginRight: 10,
     backgroundColor: '#E5E7EB',
   },
-  commentContent: {
+  contentContainer: {
     flex: 1,
   },
-  commentUser: {
-    fontSize: 14,
+  bubble: {
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    alignSelf: 'flex-start',
+    maxWidth: '92%',
+  },
+  author: {
     fontWeight: '700',
-    color: '#1F2937',
-  },
-  commentText: {
     fontSize: 13,
-    color: '#4B5563',
+    marginBottom: 2,
+  },
+  text: {
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  actionRow: {
+    flexDirection: 'row',
     marginTop: 4,
-    lineHeight: 18,
-    fontWeight: '500',
+    marginLeft: 4,
   },
-  commentTime: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    marginTop: 6,
-    fontWeight: '500',
-  },
-  commentActions: {
-    flexDirection: 'row',
-    marginTop: 8,
-    gap: 16,
-  },
-  actionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+  actionBtn: {
+    marginRight: 14,
   },
   actionText: {
-    fontSize: 11,
-    color: '#6B7280',
+    fontSize: 12,
     fontWeight: '600',
   },
-  replyInputContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginLeft: 40,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 8,
-    gap: 8,
+  likedText: {
+    color: '#EB4FA3',
+    fontWeight: '700',
   },
-  replyAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#E5E7EB',
+  threadContainer: {
+    position: 'relative',
+    marginLeft: 19,
   },
-  replyInput: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 8,
+  verticalTrunkLine: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 24,
+    width: 2,
   },
-  replyTextInput: {
-    flex: 1,
-    fontSize: 13,
-    color: '#1F2937',
-    maxHeight: 80,
-    fontWeight: '500',
-  },
-  replySubmitBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  repliesContainer: {
-    marginLeft: 40,
-    marginTop: 8,
+  repliesList: {
     paddingLeft: 12,
-    borderLeftWidth: 2,
-    borderLeftColor: '#E5E7EB',
   },
-  showRepliesBtn: {
+  toggleButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 6,
+    marginLeft: 12,
+    marginTop: 8,
   },
-  showRepliesText: {
-    fontSize: 12,
-    color: '#3B82F6',
-    fontWeight: '600',
+  toggleHLine: {
+    width: 14,
+    height: 1.5,
+    marginRight: 6,
   },
-  replyItem: {
-    flexDirection: 'row',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  replyUserAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    marginRight: 8,
-    backgroundColor: '#E5E7EB',
-  },
-  replyContent: {
-    flex: 1,
-  },
-  replyUser: {
+  toggleText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1F2937',
-  },
-  replyText: {
-    fontSize: 12,
-    color: '#4B5563',
-    marginTop: 2,
-    lineHeight: 16,
-  },
-  replyTime: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    marginTop: 4,
   },
 });

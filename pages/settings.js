@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,602 +16,1832 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../confi/supabase';
 import { useAuthStore } from '../store/useAuthStore';
+import { useTheme } from '../context/ThemeContext';
 
-const PRIVACY_POLICY_URL = 'https://yourapp.com/privacy-policy';
-const TERMS_OF_SERVICE_URL = 'https://yourapp.com/terms-of-service';
+const PRIVACY_POLICY_URL = 'https://fastme.online/policy.html';
+const TERMS_OF_SERVICE_URL = 'https://fastme.online/terms.html';
+const APP_VERSION = '1.1.0';
+const PINK = '#e546b3';
+
+// Official Contact & Social Links
+const CONTACT_EMAIL_SECURITY = 'security.alert@fastme.online';
+const CONTACT_EMAIL_FRAUD = 'report.fraud@fastme.online';
+const CONTACT_EMAIL_SUPPORT = 'support@fastme.online';
+
+const SOCIAL_LINKS = {
+  facebook: 'https://www.facebook.com/share/19F75E2V6H/',
+  tiktok: 'https://www.tiktok.com/@fastmeapp?_r=1&_t=ZS-99Nmllc5lgL',
+  whatsapp: 'https://wa.me/2348021311782',
+  instagram: 'https://www.instagram.com/fastmeapp?utm_source=qr&igsi=aGFtYzBjYzV0ZnVl',
+  threads: 'https://www.threads.com/@fastmeapp',
+};
+
+// ============================================================
+// SETTINGS SCREEN
+// ============================================================
 
 export default function Settings({ navigation }) {
   const { currentUser, logout } = useAuthStore();
-  const [loading, setLoading] = useState(false);
+  const { isDark, toggleTheme, colors } = useTheme();
+
+  // ----------------------------------------------------------
+  // GENERAL SETTINGS
+  // ----------------------------------------------------------
+
+  const [loadingReset, setLoadingReset] = useState(false);
+
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmPassword, setDeleteConfirmPassword] = useState('');
   const [deleting, setDeleting] = useState(false);
 
-  // Privacy settings
-  const [privacySettings, setPrivacySettings] = useState({
-    profilePrivate: false,
-    allowMessages: true,
-    showOnlineStatus: true,
+  const [activeDeviceCount, setActiveDeviceCount] = useState(1);
+
+  // ----------------------------------------------------------
+  // PREFERENCES
+  // ----------------------------------------------------------
+
+  const [preferences, setPreferences] = useState({
+    isAvailable: true,
     allowRatings: true,
+    pushNotifications: true,
   });
 
-  const handleToggleSetting = (key) => {
-    setPrivacySettings({
-      ...privacySettings,
-      [key]: !privacySettings[key],
-    });
-    // TODO: Save to database
+  // ==========================================================
+  // INITIAL LOAD
+  // ==========================================================
+
+  useEffect(() => {
+    fetchActiveDevices();
+  }, []);
+
+  // ==========================================================
+  // ACTIVE DEVICES
+  // ==========================================================
+
+  const fetchActiveDevices = async () => {
+    try {
+      const {
+        data,
+        error,
+      } = await supabase.auth.getSession();
+
+      if (!error && data?.session) {
+        setActiveDeviceCount(1);
+      }
+    } catch (e) {
+      console.warn(
+        'Failed to fetch session info:',
+        e
+      );
+    }
   };
+
+  // ==========================================================
+  // PREFERENCES
+  // ==========================================================
+
+  const handleTogglePreference = (key) => {
+    setPreferences((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
+  // ==========================================================
+  // OPEN LINKS
+  // ==========================================================
 
   const handleOpenLink = async (url) => {
     try {
       await Linking.openURL(url);
     } catch (error) {
-      Alert.alert('Error', 'Could not open link');
+      Alert.alert(
+        'Error',
+        'Could not open link'
+      );
     }
   };
 
-  const handleLogout = () => {
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await logout();
-            navigation.navigate('AuthStack', { screen: 'Login' });
-          } catch (error) {
-            Alert.alert('Error', 'Failed to logout');
-          }
+  // ==========================================================
+  // PASSWORD RESET
+  // ==========================================================
+
+  const handlePasswordReset = async () => {
+    if (!currentUser?.email) {
+      Alert.alert(
+        'Error',
+        'User email not found. Please log in again.'
+      );
+
+      return;
+    }
+
+    Alert.alert(
+      'Reset Password',
+      `Send password reset link to ${currentUser.email}?`,
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
         },
-      },
-    ]);
+        {
+          text: 'Send Link',
+          onPress: async () => {
+            setLoadingReset(true);
+
+            try {
+              const {
+                error,
+              } =
+                await supabase.auth.resetPasswordForEmail(
+                  currentUser.email,
+                  {
+                    redirectTo:
+                      'https://fastme.online/reset-password',
+                  }
+                );
+
+              if (error) {
+                throw error;
+              }
+
+              Alert.alert(
+                'Email Sent',
+                'A password reset link has been sent to your email address.'
+              );
+            } catch (err) {
+              Alert.alert(
+                'Error',
+                err?.message ||
+                  'Failed to send password reset email'
+              );
+            } finally {
+              setLoadingReset(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
-  const handleDeleteAccount = () => {
-    setShowDeleteConfirm(true);
+  // ==========================================================
+  // NAVIGATE TO LOGIN
+  // ==========================================================
+
+  function safeNavigateToLogin() {
+    try {
+      const parent =
+        navigation.getParent
+          ? navigation.getParent()
+          : null;
+
+      if (
+        parent &&
+        parent.navigate
+      ) {
+        parent.navigate('Login');
+        return;
+      }
+
+      navigation.navigate('Login');
+    } catch (e) {
+      Alert.alert(
+        'Sign in',
+        'Please navigate to the Sign In screen manually.'
+      );
+    }
+  }
+
+  // ==========================================================
+  // LOGOUT
+  // ==========================================================
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await logout();
+              safeNavigateToLogin();
+            } catch (error) {
+              Alert.alert(
+                'Error',
+                'Failed to logout'
+              );
+            }
+          },
+        },
+      ]
+    );
   };
+
+  // ==========================================================
+  // DELETE ACCOUNT
+  // ==========================================================
 
   const confirmDeleteAccount = async () => {
     if (!deleteConfirmPassword) {
-      Alert.alert('Error', 'Please enter your password to confirm');
+      Alert.alert(
+        'Error',
+        'Please enter your password to confirm'
+      );
+
+      return;
+    }
+
+    if (!currentUser?.id) {
+      Alert.alert(
+        'Error',
+        'User session not found.'
+      );
+
       return;
     }
 
     setDeleting(true);
+
     try {
-      // First, verify password by attempting to re-authenticate
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: currentUser?.email,
-        password: deleteConfirmPassword,
-      });
+      const {
+        error: signInError,
+      } =
+        await supabase.auth.signInWithPassword({
+          email: currentUser?.email,
+          password: deleteConfirmPassword,
+        });
 
       if (signInError) {
-        Alert.alert('Error', 'Incorrect password');
+        Alert.alert(
+          'Error',
+          'Incorrect password'
+        );
+
         setDeleting(false);
         return;
       }
 
-      // Delete user profile data
-      const { error: profileError } = await supabase
+      const {
+        error: profileError,
+      } = await supabase
         .from('profiles')
         .delete()
-        .eq('id', currentUser?.id);
+        .eq(
+          'id',
+          currentUser.id
+        );
 
-      if (profileError) throw profileError;
+      if (profileError) {
+        throw profileError;
+      }
 
-      // Delete user from auth
-      const { error: deleteError } = await supabase.auth.admin.deleteUser(
-        currentUser?.id
-      );
-
-      if (deleteError) throw deleteError;
-
-      Alert.alert('Success', 'Your account has been deleted', [
-        {
-          text: 'OK',
-          onPress: () => {
-            setShowDeleteConfirm(false);
-            navigation.navigate('AuthStack', { screen: 'Login' });
+      Alert.alert(
+        'Success',
+        'Your account has been deleted',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              setShowDeleteConfirm(false);
+              safeNavigateToLogin();
+            },
           },
-        },
-      ]);
+        ]
+      );
     } catch (error) {
-      console.error('Delete account error:', error);
-      Alert.alert('Error', error.message || 'Failed to delete account');
+      Alert.alert(
+        'Error',
+        error?.message ||
+          'Failed to delete account'
+      );
     } finally {
       setDeleting(false);
     }
   };
 
+  // ==========================================================
+  // THEMED SETTING ITEM
+  // ==========================================================
+
+  const ThemedSettingItem = ({
+    children,
+    style,
+  }) => (
+    <View
+      style={[
+        styles.settingItem,
+        {
+          backgroundColor:
+            colors.surface,
+          borderColor:
+            colors.border,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+
+  // ==========================================================
+  // RENDER
+  // ==========================================================
+
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color="#1F2937" />
+    <SafeAreaView
+      style={[
+        styles.container,
+        {
+          backgroundColor:
+            colors.background,
+        },
+      ]}
+    >
+      {/* HEADER */}
+
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor:
+              colors.surface,
+            borderBottomColor:
+              colors.border,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() =>
+            navigation.goBack()
+          }
+        >
+          <Ionicons
+            name="arrow-back"
+            size={24}
+            color={colors.text}
+          />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings</Text>
-        <View style={{ width: 24 }} />
+
+        <Text
+          style={[
+            styles.headerTitle,
+            {
+              color: colors.text,
+            },
+          ]}
+        >
+          Settings
+        </Text>
+
+        <View
+          style={{
+            width: 24,
+          }}
+        />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Privacy & Security Section */}
+      <ScrollView
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ==================================================
+            ACCOUNT & SECURITY
+        ================================================== */}
+
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Privacy & Security</Text>
+          <Text
+            style={[
+              styles.sectionTitle,
+              {
+                color: colors.text,
+              },
+            ]}
+          >
+            Account & Security
+          </Text>
 
-          <View style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="lock-closed" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Private Profile</Text>
-                <Text style={styles.settingDescription}>
-                  Only allow approved followers to see your profile
+          {/* RESET PASSWORD */}
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={
+              handlePasswordReset
+            }
+            disabled={loadingReset}
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="key"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Reset Password
+                </Text>
+
+                <Text
+                  style={[
+                    styles.settingDescription,
+                    {
+                      color:
+                        colors.textMuted,
+                    },
+                  ]}
+                >
+                  Send password reset link to{' '}
+                  {currentUser?.email ||
+                    'your email'}
                 </Text>
               </View>
             </View>
+
+            {loadingReset ? (
+              <ActivityIndicator
+                size="small"
+                color={PINK}
+              />
+            ) : (
+              <Ionicons
+                name="chevron-forward"
+                size={20}
+                color={
+                  colors.textMuted
+                }
+              />
+            )}
+          </TouchableOpacity>
+
+          {/* DEVICE COUNT */}
+
+          <ThemedSettingItem>
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="hardware-chip-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Logged-in Devices
+                </Text>
+
+                <Text
+                  style={[
+                    styles.settingDescription,
+                    {
+                      color:
+                        colors.textMuted,
+                    },
+                  ]}
+                >
+                  {activeDeviceCount}{' '}
+                  active device session
+                </Text>
+              </View>
+            </View>
+          </ThemedSettingItem>
+        </View>
+
+        {/* ==================================================
+            PREFERENCES
+        ================================================== */}
+
+        <View style={styles.section}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              {
+                color: colors.text,
+              },
+            ]}
+          >
+            Preferences
+          </Text>
+
+          {/* AVAILABLE */}
+
+          <ThemedSettingItem>
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Available for Services
+                </Text>
+              </View>
+            </View>
+
             <Switch
-              value={privacySettings.profilePrivate}
-              onValueChange={() => handleToggleSetting('profilePrivate')}
-              trackColor={{ false: '#D1D5DB', true: '#EB4FA3' }}
-              thumbColor="#FFFFFF"
+              value={
+                preferences.isAvailable
+              }
+              onValueChange={() =>
+                handleTogglePreference(
+                  'isAvailable'
+                )
+              }
+              trackColor={{
+                false:
+                  colors.borderLight ||
+                  '#D1D5DB',
+                true: PINK,
+              }}
+              thumbColor={
+                colors.textInverse
+              }
             />
-          </View>
+          </ThemedSettingItem>
 
-          <View style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="chatbubble" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Allow Messages</Text>
-                <Text style={styles.settingDescription}>
-                  Let others send you direct messages
+          {/* RATINGS */}
+
+          <ThemedSettingItem>
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="star-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Allow Ratings & Reviews
                 </Text>
               </View>
             </View>
+
             <Switch
-              value={privacySettings.allowMessages}
-              onValueChange={() => handleToggleSetting('allowMessages')}
-              trackColor={{ false: '#D1D5DB', true: '#EB4FA3' }}
-              thumbColor="#FFFFFF"
+              value={
+                preferences.allowRatings
+              }
+              onValueChange={() =>
+                handleTogglePreference(
+                  'allowRatings'
+                )
+              }
+              trackColor={{
+                false:
+                  colors.borderLight ||
+                  '#D1D5DB',
+                true: PINK,
+              }}
+              thumbColor={
+                colors.textInverse
+              }
             />
-          </View>
+          </ThemedSettingItem>
 
-          <View style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="radio-button-on" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Show Online Status</Text>
-                <Text style={styles.settingDescription}>
-                  Let others see when you're online
+          {/* NOTIFICATIONS */}
+
+          <ThemedSettingItem>
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Push Notifications
                 </Text>
               </View>
             </View>
+
             <Switch
-              value={privacySettings.showOnlineStatus}
-              onValueChange={() => handleToggleSetting('showOnlineStatus')}
-              trackColor={{ false: '#D1D5DB', true: '#EB4FA3' }}
-              thumbColor="#FFFFFF"
+              value={
+                preferences.pushNotifications
+              }
+              onValueChange={() =>
+                handleTogglePreference(
+                  'pushNotifications'
+                )
+              }
+              trackColor={{
+                false:
+                  colors.borderLight ||
+                  '#D1D5DB',
+                true: PINK,
+              }}
+              thumbColor={
+                colors.textInverse
+              }
             />
-          </View>
+          </ThemedSettingItem>
 
-          <View style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="star" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Allow Ratings</Text>
-                <Text style={styles.settingDescription}>
-                  Let others rate and review your profile
+          {/* DARK MODE */}
+
+          <View
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name={
+                  isDark
+                    ? 'moon'
+                    : 'moon-outline'
+                }
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Dark Mode
                 </Text>
               </View>
             </View>
+
             <Switch
-              value={privacySettings.allowRatings}
-              onValueChange={() => handleToggleSetting('allowRatings')}
-              trackColor={{ false: '#D1D5DB', true: '#EB4FA3' }}
-              thumbColor="#FFFFFF"
+              value={isDark}
+              onValueChange={
+                toggleTheme
+              }
+              trackColor={{
+                false:
+                  colors.borderLight ||
+                  '#f1f6ff',
+                true: PINK,
+              }}
+              thumbColor={
+                colors.textInverse
+              }
             />
           </View>
         </View>
 
-        {/* Notifications Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Notifications</Text>
+        {/* ==================================================
+            OFFICIAL CONTACTS
+        ================================================== */}
 
-          <View style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="notifications" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Push Notifications</Text>
-                <Text style={styles.settingDescription}>
-                  Receive notifications from the app
+        <View style={styles.section}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              {
+                color: colors.text,
+              },
+            ]}
+          >
+            Official Contacts
+          </Text>
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                `mailto:${CONTACT_EMAIL_SECURITY}`
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="shield-alert-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Security Alert
+                </Text>
+
+                <Text
+                  style={[
+                    styles.settingDescription,
+                    {
+                      color:
+                        colors.textMuted,
+                    },
+                  ]}
+                >
+                  {CONTACT_EMAIL_SECURITY}
                 </Text>
               </View>
             </View>
-            <Switch
-              value={true}
-              onValueChange={() => {}}
-              trackColor={{ false: '#D1D5DB', true: '#EB4FA3' }}
-              thumbColor="#FFFFFF"
+
+            <Ionicons
+              name="mail-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
             />
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="mail" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Email Notifications</Text>
-                <Text style={styles.settingDescription}>
-                  Receive email updates about your account
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                `mailto:${CONTACT_EMAIL_FRAUD}`
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="warning-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Report Fraud
+                </Text>
+
+                <Text
+                  style={[
+                    styles.settingDescription,
+                    {
+                      color:
+                        colors.textMuted,
+                    },
+                  ]}
+                >
+                  {CONTACT_EMAIL_FRAUD}
                 </Text>
               </View>
             </View>
-            <Switch
-              value={true}
-              onValueChange={() => {}}
-              trackColor={{ false: '#D1D5DB', true: '#EB4FA3' }}
-              thumbColor="#FFFFFF"
+
+            <Ionicons
+              name="mail-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
             />
-          </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                `mailto:${CONTACT_EMAIL_SUPPORT}`
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="headset-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  Support Email
+                </Text>
+
+                <Text
+                  style={[
+                    styles.settingDescription,
+                    {
+                      color:
+                        colors.textMuted,
+                    },
+                  ]}
+                >
+                  {CONTACT_EMAIL_SUPPORT}
+                </Text>
+              </View>
+            </View>
+
+            <Ionicons
+              name="mail-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
+            />
+          </TouchableOpacity>
         </View>
 
-        {/* App Section */}
+        {/* ==================================================
+            SOCIAL LINKS
+        ================================================== */}
+
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>App</Text>
+          <Text
+            style={[
+              styles.sectionTitle,
+              {
+                color: colors.text,
+              },
+            ]}
+          >
+            Connect With Us
+          </Text>
 
           <TouchableOpacity
-            style={styles.settingItem}
-            onPress={() => Alert.alert('App Version', 'Fastme v1.0.0')}
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                SOCIAL_LINKS.facebook
+              )
+            }
           >
-            <View style={styles.settingLeft}>
-              <Ionicons name="information-circle" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>App Version</Text>
-                <Text style={styles.settingDescription}>v1.0.0</Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="logo-facebook"
+                size={20}
+                color={PINK}
+              />
 
-          <TouchableOpacity
-            style={styles.settingItem}
-            onPress={() => handleOpenLink(PRIVACY_POLICY_URL)}
-          >
-            <View style={styles.settingLeft}>
-              <Ionicons name="shield-checkmark" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Privacy Policy</Text>
-                <Text style={styles.settingDescription}>
-                  Read our privacy policy
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="open-outline" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.settingItem}
-            onPress={() => handleOpenLink(TERMS_OF_SERVICE_URL)}
-          >
-            <View style={styles.settingLeft}>
-              <Ionicons name="document-text" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Terms of Service</Text>
-                <Text style={styles.settingDescription}>
-                  Read our terms of service
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="open-outline" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Account Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account</Text>
-
-          <TouchableOpacity
-            style={styles.settingItem}
-            onPress={() => navigation.navigate('EditProfile')}
-          >
-            <View style={styles.settingLeft}>
-              <Ionicons name="create" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Edit Profile</Text>
-                <Text style={styles.settingDescription}>
-                  Update your profile information
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.settingItem}
-            onPress={() => Alert.alert('Change Password', 'Coming soon')}
-          >
-            <View style={styles.settingLeft}>
-              <Ionicons name="key" size={20} color="#EB4FA3" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={styles.settingLabel}>Change Password</Text>
-                <Text style={styles.settingDescription}>
-                  Update your password
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.settingItem, styles.logoutItem]}
-            onPress={handleLogout}
-          >
-            <View style={styles.settingLeft}>
-              <Ionicons name="log-out" size={20} color="#EF4444" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={[styles.settingLabel, { color: '#EF4444' }]}>
-                  Logout
-                </Text>
-                <Text style={styles.settingDescription}>
-                  Sign out of your account
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.settingItem, styles.deleteItem]}
-            onPress={handleDeleteAccount}
-          >
-            <View style={styles.settingLeft}>
-              <Ionicons name="trash" size={20} color="#DC2626" />
-              <View style={{ marginLeft: 12 }}>
-                <Text style={[styles.settingLabel, { color: '#DC2626' }]}>
-                  Delete Account
-                </Text>
-                <Text style={styles.settingDescription}>
-                  Permanently delete your account
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ height: 40 }} />
-      </ScrollView>
-
-      {/* Delete Account Confirmation Modal */}
-      <Modal visible={showDeleteConfirm} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Delete Account?</Text>
-              <TouchableOpacity onPress={() => setShowDeleteConfirm(false)}>
-                <Ionicons name="close" size={24} color="#1F2937" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.warningBox}>
-              <Ionicons name="warning" size={24} color="#DC2626" />
-              <Text style={styles.warningText}>
-                This action cannot be undone. All your data will be permanently deleted.
+              <Text
+                style={[
+                  styles.settingLabel,
+                  {
+                    color:
+                      colors.text,
+                    marginLeft: 12,
+                  },
+                ]}
+              >
+                Facebook
               </Text>
             </View>
 
-            <Text style={styles.modalLabel}>
-              Enter your password to confirm:
-            </Text>
-            <View style={styles.passwordInputContainer}>
-              <Ionicons name="lock-closed" size={18} color="#9CA3AF" />
-              <TextInput
-                style={styles.passwordInput}
-                placeholder="Password"
-                placeholderTextColor="#9CA3AF"
-                secureTextEntry
-                value={deleteConfirmPassword}
-                onChangeText={setDeleteConfirmPassword}
+            <Ionicons
+              name="open-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                SOCIAL_LINKS.tiktok
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="logo-tiktok"
+                size={20}
+                color={PINK}
               />
+
+              <Text
+                style={[
+                  styles.settingLabel,
+                  {
+                    color:
+                      colors.text,
+                    marginLeft: 12,
+                  },
+                ]}
+              >
+                TikTok
+              </Text>
             </View>
 
-            <View style={styles.buttonRow}>
-              <TouchableOpacity
-                style={[styles.button, styles.cancelButton]}
-                onPress={() => setShowDeleteConfirm(false)}
-                disabled={deleting}
+            <Ionicons
+              name="open-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                SOCIAL_LINKS.whatsapp
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="logo-whatsapp"
+                size={20}
+                color={PINK}
+              />
+
+              <Text
+                style={[
+                  styles.settingLabel,
+                  {
+                    color:
+                      colors.text,
+                    marginLeft: 12,
+                  },
+                ]}
               >
-                <Text style={styles.cancelButtonText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.button, styles.deleteButton]}
-                onPress={confirmDeleteAccount}
-                disabled={deleting}
+                WhatsApp
+              </Text>
+            </View>
+
+            <Ionicons
+              name="open-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                SOCIAL_LINKS.instagram
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="logo-instagram"
+                size={20}
+                color={PINK}
+              />
+
+              <Text
+                style={[
+                  styles.settingLabel,
+                  {
+                    color:
+                      colors.text,
+                    marginLeft: 12,
+                  },
+                ]}
               >
-                {deleting ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.deleteButtonText}>Delete</Text>
-                )}
-              </TouchableOpacity>
+                Instagram
+              </Text>
+            </View>
+
+            <Ionicons
+              name="open-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                SOCIAL_LINKS.threads
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="at-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <Text
+                style={[
+                  styles.settingLabel,
+                  {
+                    color:
+                      colors.text,
+                    marginLeft: 12,
+                  },
+                ]}
+              >
+                Threads
+              </Text>
+            </View>
+
+            <Ionicons
+              name="open-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
+            />
+          </TouchableOpacity>
+        </View>
+
+        {/* ==================================================
+            ABOUT
+        ================================================== */}
+
+        <View style={styles.section}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              {
+                color: colors.text,
+              },
+            ]}
+          >
+            About
+          </Text>
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                PRIVACY_POLICY_URL
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="shield-checkmark-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <Text
+                style={[
+                  styles.settingLabel,
+                  {
+                    color:
+                      colors.text,
+                    marginLeft: 12,
+                  },
+                ]}
+              >
+                Privacy Policy
+              </Text>
+            </View>
+
+            <Ionicons
+              name="open-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.settingItem,
+              {
+                backgroundColor:
+                  colors.surface,
+                borderColor:
+                  colors.border,
+              },
+            ]}
+            onPress={() =>
+              handleOpenLink(
+                TERMS_OF_SERVICE_URL
+              )
+            }
+          >
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="document-text-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <Text
+                style={[
+                  styles.settingLabel,
+                  {
+                    color:
+                      colors.text,
+                    marginLeft: 12,
+                  },
+                ]}
+              >
+                Terms of Service
+              </Text>
+            </View>
+
+            <Ionicons
+              name="open-outline"
+              size={20}
+              color={
+                colors.textMuted
+              }
+            />
+          </TouchableOpacity>
+
+          <ThemedSettingItem>
+            <View
+              style={
+                styles.settingLeft
+              }
+            >
+              <Ionicons
+                name="information-circle-outline"
+                size={20}
+                color={PINK}
+              />
+
+              <View
+                style={{
+                  marginLeft: 12,
+                }}
+              >
+                <Text
+                  style={[
+                    styles.settingLabel,
+                    {
+                      color:
+                        colors.text,
+                    },
+                  ]}
+                >
+                  App Version
+                </Text>
+
+                <Text
+                  style={[
+                    styles.settingDescription,
+                    {
+                      color:
+                        colors.textMuted,
+                    },
+                  ]}
+                >
+                  v{APP_VERSION}
+                </Text>
+              </View>
+            </View>
+          </ThemedSettingItem>
+        </View>
+
+        {/* ==================================================
+            ACTIONS
+        ================================================== */}
+
+        <View style={styles.section}>
+          <TouchableOpacity
+            style={[
+              styles.logoutButton,
+              {
+                backgroundColor:
+                  colors.success,
+              },
+            ]}
+            onPress={
+              handleLogout
+            }
+          >
+            <Ionicons
+              name="log-out-outline"
+              size={20}
+              color={
+                colors.textInverse
+              }
+            />
+
+            <Text
+              style={[
+                styles.logoutButtonText,
+                {
+                  color:
+                    colors.textInverse,
+                },
+              ]}
+            >
+              Logout
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.deleteButton,
+              {
+                backgroundColor:
+                  colors.danger,
+              },
+            ]}
+            onPress={() =>
+              setShowDeleteConfirm(
+                true
+              )
+            }
+          >
+            <Ionicons
+              name="trash-outline"
+              size={20}
+              color={
+                colors.textInverse
+              }
+            />
+
+            <Text
+              style={[
+                styles.deleteButtonText,
+                {
+                  color:
+                    colors.textInverse,
+                },
+              ]}
+            >
+              Delete Account
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* ==================================================
+            DELETE ACCOUNT MODAL
+        ================================================== */}
+
+        <Modal
+          visible={
+            showDeleteConfirm
+          }
+          animationType="fade"
+          transparent
+        >
+          <View
+            style={[
+              styles.modalOverlay,
+              {
+                backgroundColor:
+                  colors.overlay,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.modalContent,
+                {
+                  backgroundColor:
+                    colors.surface,
+                  borderColor:
+                    colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modalTitle,
+                  {
+                    color:
+                      colors.text,
+                  },
+                ]}
+              >
+                Delete Account
+              </Text>
+
+              <Text
+                style={[
+                  styles.modalDescription,
+                  {
+                    color:
+                      colors.textMuted,
+                  },
+                ]}
+              >
+                This action cannot be
+                undone. All your data will
+                be permanently deleted.
+              </Text>
+
+              <TextInput
+                style={[
+                  styles.passwordInput,
+                  {
+                    backgroundColor:
+                      colors.inputBackground,
+                    borderColor:
+                      colors.border,
+                    color:
+                      colors.inputText,
+                  },
+                ]}
+                placeholder="Enter password to confirm"
+                placeholderTextColor={
+                  colors.inputPlaceholder
+                }
+                secureTextEntry
+                value={
+                  deleteConfirmPassword
+                }
+                onChangeText={
+                  setDeleteConfirmPassword
+                }
+              />
+
+              <View
+                style={
+                  styles.modalButtons
+                }
+              >
+                <TouchableOpacity
+                  style={[
+                    styles.cancelButton,
+                    {
+                      backgroundColor:
+                        colors.surface,
+                      borderColor:
+                        colors.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setShowDeleteConfirm(
+                      false
+                    );
+                    setDeleteConfirmPassword(
+                      ''
+                    );
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.cancelButtonText,
+                      {
+                        color:
+                          colors.text,
+                      },
+                    ]}
+                  >
+                    Cancel
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.confirmDeleteButton,
+                    {
+                      backgroundColor:
+                        colors.danger,
+                    },
+                  ]}
+                  onPress={
+                    confirmDeleteAccount
+                  }
+                  disabled={
+                    deleting
+                  }
+                >
+                  {deleting ? (
+                    <ActivityIndicator
+                      size="small"
+                      color={
+                        colors.textInverse
+                      }
+                    />
+                  ) : (
+                    <Text
+                      style={
+                        styles.confirmDeleteButtonText
+                      }
+                    >
+                      Delete
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
+// ============================================================
+// STYLES
+// ============================================================
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFF5F8',
   },
+
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#F3E4EC',
   },
+
   headerTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#1F2937',
   },
+
   content: {
     flex: 1,
+    paddingTop: 16,
+  },
+
+  section: {
+    marginBottom: 20,
     paddingHorizontal: 16,
   },
 
-  // Sections
-  section: {
-    marginTop: 24,
-  },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1F2937',
-    marginBottom: 12,
-    marginLeft: 4,
+    marginBottom: 10,
+    marginTop: 4,
   },
 
-  // Setting Items
   settingItem: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
+    alignItems: 'center',
+    paddingHorizontal: 14,
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 10,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#F3E4EC',
   },
+
   settingLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
   },
+
   settingLabel: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 2,
   },
+
   settingDescription: {
     fontSize: 12,
-    color: '#9CA3AF',
+    marginTop: 2,
+    fontWeight: '500',
   },
 
-  // Special Items
-  logoutItem: {
-    borderColor: '#FEE2E2',
-    backgroundColor: '#FEF2F2',
-  },
-  deleteItem: {
-    borderColor: '#FEE2E2',
-    backgroundColor: '#FEF2F2',
+  logoutButton: {
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
   },
 
-  // Modal
+  logoutButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
+  deleteButton: {
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
+    marginBottom: 40,
+  },
+
+  deleteButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    paddingBottom: 30,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
   },
+
+  modalContent: {
+    borderRadius: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    width: '85%',
+    maxWidth: 320,
+    borderWidth: 1,
+  },
+
   modalTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1F2937',
+    marginBottom: 12,
   },
 
-  warningBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF2F2',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#FEE2E2',
-  },
-  warningText: {
-    fontSize: 13,
-    color: '#7F1D1D',
-    marginLeft: 12,
-    flex: 1,
-    lineHeight: 18,
-  },
-
-  modalLabel: {
+  modalDescription: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 10,
+    marginBottom: 16,
+    fontWeight: '500',
+    lineHeight: 20,
   },
 
-  passwordInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginBottom: 16,
-    backgroundColor: '#F8FAFC',
-  },
   passwordInput: {
-    flex: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    marginLeft: 8,
     fontSize: 14,
-    color: '#1F2937',
+    borderWidth: 1,
+    marginBottom: 16,
   },
 
-  buttonRow: {
+  modalButtons: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
-  button: {
+
+  cancelButton: {
     flex: 1,
-    paddingVertical: 12,
     borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+  },
+
+  cancelButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  confirmDeleteButton: {
+    flex: 1,
+    borderRadius: 10,
+    paddingVertical: 12,
     alignItems: 'center',
   },
-  cancelButton: {
-    backgroundColor: '#F3F4F6',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  cancelButtonText: {
-    color: '#1F2937',
-    fontWeight: '600',
+
+  confirmDeleteButtonText: {
+    color: '#FFFFFF',
     fontSize: 14,
-  },
-  deleteButton: {
-    backgroundColor: '#DC2626',
-  },
-  deleteButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-    fontSize: 14,
+    fontWeight: '700',
   },
 });

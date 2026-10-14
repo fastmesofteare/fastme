@@ -50,6 +50,8 @@ export default function FullScreenGallery({ photos, initialIndex = 0, onClose })
         showsHorizontalScrollIndicator={false}
         style={styles.scrollView}
       >
+        
+        
         {photos.map((photo, index) => (
           <View key={index} style={styles.imageContainer}>
             <Image

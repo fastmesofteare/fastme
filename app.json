@@ -1,24 +1,103 @@
 {
   "expo": {
-    "name": "fastme",
-    "slug": "snack-3857ab69-c3a5-4ef0-880b-60a020eaafc6",
+    "name": "Fastme",
+    "slug": "fastme",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
-    "splash": {
-      "backgroundColor": "#000000",
-      "resizeMode": "contain"
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "scheme": "fastme",
+    "android": {
+      "package": "com.fastme.app",
+      "googleServicesFile": "./google-services.json",
+      "softwareKeyboardLayoutMode": "resize",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#e546b3"
+      },
+      "permissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.WAKE_LOCK",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyDoeAV43_f6_weAu7dLhAUZuBybRc_peIY"
+        }
+      }
     },
     "ios": {
-      "supportsTablet": false
-    },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#ff8c00"
+      "supportsTablet": false,
+      "config": {
+        "googleMapsApiKey": "AIzaSyDoeAV43_f6_weAu7dLhAUZuBybRc_peIY"
       },
-      "edgeToEdgeEnabled": true
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Fastme needs your location to find nearby professionals and provide live tracking.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Fastme needs your location for live tracking and nearby professionals.",
+        "NSCameraUsageDescription": "Fastme needs camera access so you can take photos of damaged items for instant AI diagnosis.",
+        "NSPhotoLibraryUsageDescription": "Fastme needs photo library access so you can upload pictures of faults and issues.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "bundleIdentifier": "com.fastme.app"
     },
-    "web": {}
+    "plugins": [
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#e546b3",
+          "sounds": [
+            "./assets/sounds/booking_request.mp3"
+          ]
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Fastme to access your location for live tracking and nearby professionals.",
+          "locationWhenInUsePermission": "Allow Fastme to access your location to find nearby professionals and enable live booking."
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Fastme to access your photos for profile pictures, documents, and AI fault diagnosis.",
+          "cameraPermission": "Allow Fastme to access your camera to take photos of items needing repair."
+        }
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging",
+      "./plugins/withBookingSound",
+      "./plugins/withFirebaseMessagingFix",
+      "expo-web-browser",
+      "expo-audio",
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#FFFFFF",
+          "resizeMode": "contain"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d40b8e48-543f-47e1-8155-ab34ec63c17b"
+      }
+    },
+    "owner": "fastme-software2023"
   }
 }

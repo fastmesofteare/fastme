@@ -1,0 +1,22 @@
+--------- beginning of main
+08-08 11:41:00.230  1946  2035 I VMSG    : void *VmsgGuestClient::processRequest(void *, uint32_t):104 called for gcal
+08-08 11:41:00.230  1946  2040 I BstGCallService-JNI: void gcallSetClipboardTextClbk(const char *) called
+08-08 11:41:10.047  1931 14847 I art     : Starting a blocking GC Explicit
+08-08 11:41:10.128  1931 14847 I art     : Explicit concurrent mark sweep GC freed 3627(152KB) AllocSpace objects, 2(40KB) LOS objects, 40% free, 14MB/23MB, paused 276us total 77.784ms
+08-08 11:41:11.218  1946  2035 I VMSG    : void *VmsgGuestClient::processRequest(void *, uint32_t):104 called for gcal
+08-08 11:41:11.218  1946  2040 I BstGCallService-JNI: void gcallSetClipboardTextClbk(const char *) called
+08-08 11:41:17.948  2234  5431 I art     : Starting a blocking GC Explicit
+08-08 11:41:18.022  2234  5431 I art     : Explicit concurrent mark sweep GC freed 7980(514KB) AllocSpace objects, 2(40KB) LOS objects, 40% free, 16MB/27MB, paused 457us total 67.580ms
+08-08 11:41:18.611  1946  2035 I VMSG    : void *VmsgGuestClient::processRequest(void *, uint32_t):104 called for gcal
+08-08 11:41:18.612  1946  2040 I BstGCallService-JNI: void gcallSetClipboardTextClbk(const char *) called
+08-08 11:41:28.947  1946  2035 I VMSG    : void *VmsgGuestClient::processRequest(void *, uint32_t):104 called for gcal
+08-08 11:41:28.947  1946  2040 I BstGCallService-JNI: void gcallSetClipboardTextClbk(const char *) called
+08-08 11:41:40.159  1931 14847 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 24747589]
+08-08 11:41:52.210 14664 14698 I art     : Starting a blocking GC Explicit
+08-08 11:41:52.228 14664 14698 I art     : Explicit concurrent mark sweep GC freed 1096(45KB) AllocSpace objects, 1(20KB) LOS objects, 24% free, 4MB/5MB, paused 143us total 17.852ms
+08-08 11:42:01.664  1946  2035 I VMSG    : void *VmsgGuestClient::processRequest(void *, uint32_t):104 called for gcal
+08-08 11:42:01.664  1946  2040 I BstGCallService-JNI: void gcallSetClipboardTextClbk(const char *) called
+08-08 11:42:15.467  1946  2035 I VMSG    : void *VmsgGuestClient::processRequest(void *, uint32_t):104 called for gcal
+08-08 11:42:15.467  1946  2040 I BstGCallService-JNI: void gcallSetClipboardTextClbk(const char *) called
+08-08 11:42:25.758  1946  2035 I VMSG    : void *VmsgGuestClient::processRequest(void *, uint32_t):104 called for gcal
+08-08 11:42:25.758  1946  2040 I BstGCallService-JNI: void gcallSetClipboardTextClbk(const char *) called
